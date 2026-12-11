@@ -6,7 +6,7 @@ import 'package:easy_store/features/home/infrastructure/remote/product_dto.dart'
 import 'package:http/http.dart' as http;
 
 class ProductApi {
-  // CAMBIAR URL Y ENDPOINTS (caso 9): rutas sin / inicial.
+  // CASO URL: escribe las rutas sin / inicial.
   final String baseUrl = 'https://dummyjson.com';
   final String productsPath = 'products';
   final String searchPath = 'products/search';
@@ -14,16 +14,21 @@ class ProductApi {
   final String categoryPath = 'products/category';
   final String categoriesPath = 'products/categories';
 
-  // LISTA: {"products":[...]} → ['products']; [...] → [].
+  // CASO A: respuesta [{"id":1},{"id":2}] → lista const [].
+  // CASO B: {"count":2,"results":[{"id":1},{"id":2}]} → ['results'].
+  // CASO C: {"data":{"items":[{"id":1},{"id":2}]}} → ['data','items'].
+  // En búsqueda cambia searchListPath; en inicio cambia productListPath.
   final List<String> productListPath = const ['products'];
   final List<String> searchListPath = const ['products'];
   final List<String> categoryListPath = const [];
 
-  // ELEMENTO: [{"show":{...}}] → ['show']; [{...}] → [].
+  // CASO D: [{"show":{"id":1}},{"show":{"id":2}}] → ['show'].
+  // Si cada elemento YA tiene id, usa const [].
   final List<String> productItemPath = const [];
   final List<String> searchItemPath = const [];
 
-  // SOLO para {"count":5,"objeto1":{...},"objeto2":{...}}.
+  // CASO E: {"count":2,"uno":{"id":1},"dos":{"id":2}} → true.
+  // En otros casos deja false; solo se usa si NO existe una lista.
   final bool productListIsObject = false;
   final bool searchListIsObject = false;
 

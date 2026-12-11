@@ -9,7 +9,7 @@
 ## Empieza aquí: adaptación en el examen
 
 1. **Mira una respuesta real de la API**: endpoint de lista, endpoint de búsqueda, forma del JSON y nombres/tipos de campos. No hay parámetros de paginación por defecto.
-2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// CAMBIAR URL`, `// LISTA`, `// ELEMENTO` y cambia solo sus valores. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL; si ves `FormatException`, revisa las rutas de lista y elemento.
+2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// CASO A`, `// CASO B`, `// CASO C`, `// CASO D` o `// CASO E` y cambia solo los valores que indiquen. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL; si ves `FormatException`, revisa las rutas de lista y elemento.
 3. **`lib/features/home/infrastructure/remote/product_dto.dart` → casos 9–11:** busca `// CAMPOS`, adapta **todos** los campos requeridos. Si quieres conservar varios datos de un objeto o una lista de objetos, sigue el **caso 11**. Prueba Run: ¿se ven datos en las tarjetas?
 4. **Si la API no ofrece algo, quítalo con el caso correspondiente:** categorías → **8**, búsqueda → **7**, carrito → **5**, login → **4**, gesto de borrar → **6**. Busca en el código `// CATEGORÍAS`, `// BUSCADOR`, `// CARRITO`, etc. **El comentario señala dónde empezar; el caso incluye las otras referencias que también debes quitar.**
 5. **Cambia lo que se ve:** `product_card.dart` y `product_detail_page.dart` tienen `// TEXTOS TARJETA` y `// TEXTOS DETALLE`. Conserva la imagen grande del detalle. Prueba Home → búsqueda → detalle → favoritos; carrito/login solo si los mantuviste.
@@ -789,17 +789,76 @@ final bool productListIsObject = false;
 final bool searchListIsObject = false;
 ```
 
-**JSON → pon esto en `productListPath` (o `searchListPath` si es búsqueda):**
+**Compara tu JSON con estos casos. Cada ejemplo contiene DOS objetos, sin `...`.**
 
-| Respuesta | Ruta de lista | Ruta de elemento | ¿Lista como objeto? |
-|---|---|---|---|
-| `[{...},{...}]` | `const []` | `const []` | `false` |
-| `{"count":5,"results":[...]}` | `const ['results']` | `const []` | `false` |
-| `{"data":{"items":[...]}}` | `const ['data','items']` | `const []` | `false` |
-| `[{"score":0.7,"show":{...}}]` | `const []` | `const ['show']` | `false` |
-| `{"count":5,"objeto1":{...},"objeto2":{...}}` | `const []` | `const []` | `true` |
+**CASO A — lista directa:**
+```json
+[
+  {"id":1,"name":"Ana"},
+  {"id":2,"name":"Luis"}
+]
+```
+```dart
+final List<String> productListPath = const [];
+final List<String> productItemPath = const [];
+final bool productListIsObject = false;
+```
 
-En la última fila, `true` recoge los valores que son objetos y omite `count`. `count` no es la lista. **No copies filas completas:** cambia solo las constantes que ya existen.
+**CASO B — lista dentro de `results` (`count` NO es la lista):**
+```json
+{
+  "count":2,
+  "results":[{"id":1,"name":"Ana"},{"id":2,"name":"Luis"}]
+}
+```
+```dart
+final List<String> productListPath = const ['results'];
+final List<String> productItemPath = const [];
+final bool productListIsObject = false;
+```
+
+**CASO C — lista más profunda:**
+```json
+{
+  "data":{"items":[{"id":1,"name":"Ana"},{"id":2,"name":"Luis"}]}
+}
+```
+```dart
+final List<String> productListPath = const ['data', 'items'];
+final List<String> productItemPath = const [];
+final bool productListIsObject = false;
+```
+
+**CASO D — lista directa, pero cada objeto guarda el dato en `show` (TVMaze búsqueda):**
+```json
+[
+  {"score":0.8,"show":{"id":1,"name":"Ana"}},
+  {"score":0.7,"show":{"id":2,"name":"Luis"}}
+]
+```
+```dart
+final List<String> searchListPath = const [];
+final List<String> searchItemPath = const ['show'];
+final bool searchListIsObject = false;
+```
+**No cambies `productItemPath` si `/shows` devuelve objetos directos.**
+
+**CASO E — objeto con claves individuales, sin lista:**
+```json
+{
+  "count":2,
+  "uno":{"id":1,"name":"Ana"},
+  "dos":{"id":2,"name":"Luis"}
+}
+```
+```dart
+final List<String> productListPath = const [];
+final List<String> productItemPath = const [];
+final bool productListIsObject = true;
+```
+Esto toma los valores que son objetos y omite el número `count`.
+
+**Si la B/C/E corresponde a BÚSQUEDA**, pon esos mismos valores en `searchListPath`, `searchItemPath` y `searchListIsObject`, **no** en los de `product`. `product` es para la carga inicial. Edita las líneas existentes: **no declares las variables dos veces**.
 
 **Ejemplo TVMaze (`/shows` y `/search/shows?q=office`):**
 ```dart
@@ -812,6 +871,7 @@ final List<String> searchListPath = const [];
 final List<String> productItemPath = const [];
 final List<String> searchItemPath = const ['show'];
 ```
+Los otros dos booleanos quedan `false`. El endpoint `/shows` usa el **caso A**; `/search/shows` usa el **caso D**. Un ejemplo de URL de búsqueda es `https://api.tvmaze.com/search/shows?q=office`.
 
 **Si la API no tiene búsqueda:** sigue el caso 7; NO inventes un endpoint. **Si no tiene categorías:** sigue el caso 8 (Home las consulta al iniciar). Las rutas se escriben sin `/` inicial. La plantilla no pide páginas adicionales automáticamente.
 
