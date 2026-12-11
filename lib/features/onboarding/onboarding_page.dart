@@ -48,6 +48,7 @@ class OnBoardingPage extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
+                            // LOGIN (caso 4): cambia LoginPage por MainPage y su import.
                             onPressed: () => Navigator.push(
                               context,
                               MaterialPageRoute(

@@ -22,6 +22,7 @@ class ProductDto {
   });
 
   factory ProductDto.fromJson(Map<String, dynamic> json) {
+    // CAMPOS (casos 9-10): adapta cada clave y extrae .name de objetos si hace falta.
     return ProductDto(
       id: json['id'],
       title: json['title'],

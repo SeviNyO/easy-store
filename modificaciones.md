@@ -2,7 +2,19 @@
 
 > **Abre solo el caso que necesitas.** Los ejemplos se aplican en este mismo proyecto: no tienes que crear ni copiar otro. Esta guía es válida para **Easy Store** (`easy_store`, «Easy Store») y **Easy Ghibli** (`easy_shop`, «Easy Shop»). Cuando un ejemplo diga `easy_store`, usa `easy_shop` si estás en Ghibli.
 >
-> Las líneas indicadas corresponden a las versiones actuales de ambos repositorios. Después de editar se mueven: usa **Cmd+F** para buscar el texto de «Antes». Los `...` indican código que se conserva, **no texto que se escribe**. Para probar, pulsa **Run** en VS Code; si cambiaste una imagen o configuración, haz **Restart** en vez de solo Hot Reload.
+> **Busca el nombre o comentario, no el número de línea:** las líneas cambian al editar. Los `...` indican código que se conserva, **no texto que se escribe**. Para probar, pulsa **Run**; si cambiaste código o configuración, usa **Restart** si Hot Reload no lo refleja.
+
+---
+
+## Empieza aquí: adaptación en el examen
+
+1. **Mira una respuesta real de la API**: endpoint de lista, endpoint de búsqueda, forma del JSON y nombres/tipos de campos. No copies `limit=0` a otra API.
+2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// API` y cambia `baseUrl`, rutas, `productListPath` y parámetros. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL que muestra el error; si ves `FormatException`, revisa `productListPath`.
+3. **`lib/features/home/infrastructure/remote/product_dto.dart` → casos 9–10:** busca `// CAMPOS`, adapta **todos** los campos requeridos. Si un atributo es objeto, extrae el subcampo que usarás. Prueba Run: ¿se ven datos en las tarjetas?
+4. **Si la API no ofrece algo, quítalo con el caso correspondiente:** categorías → **8**, búsqueda → **7**, carrito → **5**, login → **4**, gesto de borrar → **6**. Busca en el código `// CATEGORÍAS`, `// BUSCADOR`, `// CARRITO`, etc. **El comentario señala dónde empezar; el caso incluye las otras referencias que también debes quitar.**
+5. **Cambia lo que se ve:** `product_card.dart` y `product_detail_page.dart` tienen `// TEXTOS TARJETA` y `// TEXTOS DETALLE`. Conserva la imagen grande del detalle. Prueba Home → búsqueda → detalle → favoritos; carrito/login solo si los mantuviste.
+
+> Quitar solo el widget **no** quita el método, la llamada a la API o el registro de dependencias. Sigue todos los pasos del caso y haz Restart. Los comentarios son pistas pequeñas: puedes borrarlos cuando termines.
 
 ---
 
@@ -182,7 +194,7 @@ Cambia `LoginPage` por `MainPage` y su import (caso 4). `BoxFit.cover` llena la 
 
 ## !! CASO 4 — Quitar login (manteniendo onboarding)
 
-### Paso 1 · `lib/features/onboarding/onboarding_page.dart` (import y línea 54)
+### Paso 1 · `lib/features/onboarding/onboarding_page.dart` (busca `// LOGIN`)
 
 **Antes**
 ```dart
@@ -197,7 +209,7 @@ import 'package:easy_store/features/main/main_page.dart';
 builder: (context) => const MainPage(),
 ```
 
-### Paso 2 · `lib/core/service_locator.dart` (líneas 106–115)
+### Paso 2 · `lib/core/service_locator.dart` (busca `// LOGIN`)
 
 **Antes — bloque completo al final de `setupDependencies()`**
 ```dart
@@ -234,11 +246,13 @@ Si ya no hay referencias, puedes borrar `lib/features/auth/`. Si tampoco quieres
 
 > No elimines autenticación si el nuevo backend exige token.
 
+**Comprueba:** Run → Continuar debe abrir directamente las pestañas, sin pantalla de login. Si aparece un error por `LoginPage` o `LoginViewModel`, revisa imports y registros del paso 2.
+
 ---
 
 ## !! CASO 5 — Quitar carrito
 
-### Paso 1 · `lib/features/main/main_page.dart` (líneas 19–30 y `NavigationBar`)
+### Paso 1 · `lib/features/main/main_page.dart` (busca `// CARRITO`)
 
 **Antes**
 ```dart
@@ -307,7 +321,7 @@ const new({super.key, required this.viewModel});
 ```
 Elimina de ambos archivos el import de `features/cart/presentation/cart_view_model.dart`. En Ghibli, los constructores tienen varias líneas: elimina únicamente `required this.cartViewModel,`.
 
-### Paso 3 · `lib/features/home/presentation/product_detail_page.dart`
+### Paso 3 · `lib/features/home/presentation/product_detail_page.dart` (busca `// CARRITO`)
 
 **Antes — campos y constructor**
 ```dart
@@ -350,9 +364,9 @@ const SizedBox(height: 16),
 Text(product.description),
 ],
 ```
-Elimina también el import de `features/cart/presentation/cart_view_model.dart`. **No** quites el `IconButton` de favoritos del `AppBar`.
+Elimina también el comentario `// CARRITO` y el import de `features/cart/presentation/cart_view_model.dart`. **No** quites el `IconButton` de favoritos del `SliverAppBar`.
 
-### Paso 4 · `lib/core/service_locator.dart` (bloques desde línea 51; `CartViewModel` en 97)
+### Paso 4 · `lib/core/service_locator.dart` (busca los DOS comentarios `// CARRITO`)
 
 **Antes — bloque completo entre favoritos y productos**
 ```dart
@@ -398,6 +412,8 @@ getIt.registerLazySingleton<CartViewModel>(
 
 ### Paso 5 · Limpiar (opcional)
 
+**Comprueba primero:** Run → solo quedan Home y Favoritos; abre detalle y Favoritos. Si Dart menciona `CartViewModel`, todavía hay un constructor, import o registro que lo usa.
+
 Sin referencias al carrito, puedes borrar `lib/features/cart/`. **Deja** la tabla `cart_items` en `lib/core/app_database.dart`: no estorba y evitas migrar bases instaladas. No borres `sqflite`: favoritos lo usa.
 
 ---
@@ -406,7 +422,7 @@ Sin referencias al carrito, puedes borrar `lib/features/cart/`. **Deja** la tabl
 
 ### Paso 1 · `lib/features/favorites/presentation/favorites_page.dart`
 
-Busca `return Dismissible(`: línea **44 Ghibli** / **40 Store**.
+Busca `// DESLIZAR` y `return Dismissible(`, no un número de línea.
 
 **Antes**
 ```dart
@@ -473,7 +489,7 @@ Elimina `cartViewModel:` del ejemplo. La papelera de Favoritos permanece.
 
 ### Paso 1 · `lib/features/home/presentation/home_page.dart`
 
-**Antes** (controller línea 19; `Padding` del buscador al inicio del `Column`):
+**Antes** (controller y `Padding` del buscador al inicio del `Column`, busca `// BUSCADOR`):
 ```dart
 final TextEditingController searchController = TextEditingController();
 Padding(
@@ -503,7 +519,7 @@ Padding(
   ),
 ),
 ```
-**Después — desaparecen el controller y TODO ese `Padding`.** El `Column.children` comienza por el `Padding` del dropdown (usa sus márgenes originales; Ghibli tiene márgenes distintos). En el mismo archivo cambia además:
+**Después — desaparecen el controller y TODO ese `Padding`.** El `Column.children` comienza por el `Padding` del dropdown (usa sus márgenes originales; Ghibli tiene márgenes distintos). Borra también el comentario `// BUSCADOR` que marcaba el bloque. En el mismo archivo cambia además:
 
 **Antes — dentro de `DropdownButton.onChanged`**
 ```dart
@@ -532,7 +548,7 @@ void dispose() {
 ```
 **Después:** elimina el método completo: ya no queda controlador que liberar.
 
-### Paso 2 · `lib/features/home/presentation/home_view_model.dart` (método línea 57)
+### Paso 2 · `lib/features/home/presentation/home_view_model.dart` (busca `// BUSCADOR`)
 
 **Antes**
 ```dart
@@ -547,7 +563,7 @@ Future<void> search(String query) async {
 ```
 **Después:** ya no están esas líneas. En `new({ ... })`, `required this.getProducts,` va seguido por `required this.getProductsByCategory,`; `filterByCategory(...)` permanece y sigue usando `_loadProducts`. Elimina el import de `search_products_use_case.dart`.
 
-### Paso 3 · `lib/core/service_locator.dart` (líneas 77–78 y 89)
+### Paso 3 · `lib/core/service_locator.dart` (busca `// BUSCADOR`)
 
 **Antes**
 ```dart
@@ -593,13 +609,15 @@ Future<List<ProductDto>> searchProducts(String query) {
 ```
 **Después:** elimina ese método completo y `searchPath`/`searchParameter`; conserva `_getProducts` y `_getList`. Ya puedes borrar `lib/features/home/application/search_products_use_case.dart`.
 
+**Comprueba:** Run → ya no aparece la caja de búsqueda; Home y categorías todavía cargan. Si Dart menciona `searchProducts`, revisa los pasos 2–4.
+
 ---
 
 ## !! CASO 8 — Quitar filtro de categorías
 
-### Paso 1 · `lib/features/home/presentation/home_page.dart`
+### Paso 1 · `lib/features/home/presentation/home_page.dart` (busca `// CATEGORÍAS`)
 
-**Antes — `Column.children` (línea 59 Ghibli / 57 Store):**
+**Antes — `Column.children` (bloque `DropdownButton`):**
 ```dart
 Padding(
   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
@@ -626,14 +644,14 @@ Padding(
 Expanded(
   child: widget.viewModel.isLoading
 ```
-**Después — desaparece el `Padding`; la lista empieza inmediatamente después del buscador:**
+**Después — desaparece el `Padding` y su comentario `// CATEGORÍAS`; la lista empieza inmediatamente después del buscador:**
 ```dart
 Expanded(
   child: widget.viewModel.isLoading
 ```
 En Ghibli, `Padding` tiene otro margen: elimina el que **contiene `DropdownButton`**, no el del buscador. Si ya quitaste también el buscador (caso 7), `Expanded` será el primer hijo del `Column`.
 
-### Paso 2 · `lib/features/home/presentation/home_view_model.dart` (método desde línea 62)
+### Paso 2 · `lib/features/home/presentation/home_view_model.dart` (busca `// CATEGORÍAS`)
 
 **Antes — campos y constructor (`HomeViewModel`):**
 ```dart
@@ -686,7 +704,7 @@ Future<void> filterByCategory(String? category) async {
 ```
 **Después:** elimina el método completo. Mantén `_loadProducts` si sigue `search`.
 
-### Paso 3 · `lib/core/service_locator.dart` (líneas 80–84 y 90–91)
+### Paso 3 · `lib/core/service_locator.dart` (busca `// CATEGORÍAS`)
 
 **Antes**
 ```dart
@@ -748,6 +766,8 @@ Future<List<ProductDto>> getProductsByCategory(String category) {
 
 > **Conserva `Product.category` y `ProductDto.category`:** quitar el *filtro* no significa quitar la categoría que muestran las tarjetas. Si eliminaste tanto búsqueda como filtro, `_loadProducts` ya no se usa y puedes quitarlo.
 
+**Comprueba:** Run → no aparece el desplegable; Home muestra productos. Si todavía falla `/categories`, revisa `loadInitialData()` del paso 2.
+
 ---
 
 ## !! CASO 9 — Backend: lista sola, envoltorio o contador
@@ -797,7 +817,7 @@ final Map<String, String> listParameters = const {};
 
 La búsqueda se construye como `/character?name=rick`. **Quita `limit=0`** (`listParameters = const {}`) si la API no lo reconoce. Para otras API, busca sus rutas reales: algunas usan `/search` y otras usan la misma ruta con un parámetro. Si falla, la app ahora muestra `HTTP 404` (u otro estado) y **la URL solicitada**. Si el estado es 200 pero la lista no existe en esa ruta, muestra `FormatException` con el `path` esperado.
 
-**Categorías no son automáticas:** `getCategories()` sigue llamando a `categoriesPath` y `getProductsByCategory()` sigue usando `categoryPath`. Si tu backend no tiene esos endpoints, sigue el **caso 8** para quitar el filtro (incluye las llamadas de `HomeViewModel`); cambiar solo `productListPath` no basta.
+**Categorías no son automáticas:** `getCategories()` sigue llamando a `categoriesPath` y `getProductsByCategory()` sigue usando `categoryPath`. Si tu backend no tiene esos endpoints, sigue el **caso 8** para quitar el filtro (incluye las llamadas de `HomeViewModel`); cambiar solo `productListPath` no basta. Antes de probar otra API, usa `listParameters = const {}` si su documentación no admite `limit=0`.
 
 ### Paso 3 · Mapea los campos individuales
 
@@ -838,7 +858,7 @@ origin: (json['origin'] as Map<String, dynamic>)['name'] as String,
 ```
 `origin` es un **ejemplo**, no un campo que ya exista en `ProductDto`: si tu examen lo exige, añádelo como `String` también a `ProductDto`, `Product`, la conversión del repositorio y (si guardas favoritos) la entidad/tabla de SQLite. Si el objeto puede faltar, usa una comprobación y un valor por defecto. Si necesitas varios subcampos, léelos por separado o crea un modelo propio; **no guardes el `Map` directo en una columna `text`**.
 
-**Para cambiar lo visible:** `lib/features/home/presentation/product_card.dart` (tarjeta) y `product_detail_page.dart` (detalle) ahora tienen `Column(children: [...])` con `Text(product.campo)` e `Image.network(product.thumbnail)`. Agrega, cambia o quita los `Text` allí; la pantalla es desplazable. No confundas cambiar un `Text` con añadir un campo: primero debe existir en DTO → modelo → repositorio (y favoritos si corresponde). Conserva los botones de favoritos y carrito si el examen los pide.
+**Para cambiar lo visible:** `lib/features/home/presentation/product_card.dart` (tarjeta) y `product_detail_page.dart` (detalle) tienen `Column(children: [...])` con `Text(product.campo)`. Agrega, cambia o quita los `Text` allí; la pantalla es desplazable. La **imagen grande del detalle** está en `SliverAppBar > FlexibleSpaceBar > Image.network(product.thumbnail)`, separada de los textos. No confundas cambiar un `Text` con añadir un campo: primero debe existir en DTO → modelo → repositorio (y favoritos si corresponde). Conserva los botones de favoritos y carrito si el examen los pide.
 
 ---
 

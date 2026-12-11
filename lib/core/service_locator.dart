@@ -48,6 +48,7 @@ void setupDependencies() {
     () => RemoveFavoriteUseCase(repository: getIt<FavoriteRepository>()),
   );
 
+  // CARRITO (caso 5): quita de CartDao a RemoveCartItemUseCase; CartViewModel va abajo.
   getIt.registerLazySingleton<CartDao>(
     () => CartDao(appDatabase: getIt<AppDatabase>()),
   );
@@ -74,9 +75,11 @@ void setupDependencies() {
   getIt.registerLazySingleton<GetProductsUseCase>(
     () => GetProductsUseCase(repository: getIt<ProductRepository>()),
   );
+  // BUSCADOR (caso 7): elimina este registro y el argumento searchProducts.
   getIt.registerLazySingleton<SearchProductsUseCase>(
     () => SearchProductsUseCase(repository: getIt<ProductRepository>()),
   );
+  // CATEGORÍAS (caso 8): elimina los dos registros y argumentos del HomeViewModel.
   getIt.registerLazySingleton<GetProductsByCategoryUseCase>(
     () => GetProductsByCategoryUseCase(repository: getIt<ProductRepository>()),
   );
@@ -94,6 +97,7 @@ void setupDependencies() {
       removeFavorite: getIt<RemoveFavoriteUseCase>(),
     ),
   );
+  // CARRITO (caso 5): quita también este registro y sus imports.
   getIt.registerLazySingleton<CartViewModel>(
     () => CartViewModel(
       getCartItems: getIt<GetCartItemsUseCase>(),
@@ -103,6 +107,7 @@ void setupDependencies() {
     ),
   );
 
+  // LOGIN (caso 4): elimina registros AuthApi ... LoginViewModel e imports.
   getIt.registerLazySingleton<AuthApi>(() => AuthApi());
   getIt.registerLazySingleton<AuthRepository>(
     () => AuthRepositoryImpl(api: getIt<AuthApi>()),

@@ -6,7 +6,7 @@ import 'package:easy_store/features/home/infrastructure/remote/product_dto.dart'
 import 'package:http/http.dart' as http;
 
 class ProductApi {
-  // Adapt these values to the API used in the exam.
+  // API (caso 9): cambia endpoint, búsqueda y ruta de la lista según el JSON.
   final String baseUrl = 'https://dummyjson.com';
   final String productsPath = 'products';
   final String searchPath = 'products/search';
@@ -15,6 +15,7 @@ class ProductApi {
   final String categoriesPath = 'products/categories';
   final List<String> productListPath = const ['products'];
   final List<String> categoryListPath = const [];
+  // 'limit=0' SOLO es de DummyJSON. Para otra API usa const {} o su paginación.
   final Map<String, String> listParameters = const {'limit': '0'};
 
   Future<List<ProductDto>> getProducts() {

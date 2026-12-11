@@ -37,6 +37,7 @@ class FavoritesPage extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final Product product = viewModel.favorites[index];
 
+                  // DESLIZAR (caso 6): quita Dismissible, conserva GestureDetector.
                   return Dismissible(
                     key: ValueKey(product.id),
                     direction: DismissDirection.endToStart,

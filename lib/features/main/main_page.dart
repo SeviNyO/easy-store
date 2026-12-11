@@ -23,6 +23,7 @@ class _MainPageState extends State<MainPage> {
   void initState() {
     super.initState();
     viewModel = getIt<HomeViewModel>();
+    // CARRITO (caso 5): quita CartPage, esta instancia y argumentos de Home/Favorites.
     cartViewModel = getIt<CartViewModel>();
     pages = [
       HomePage(viewModel: viewModel, cartViewModel: cartViewModel),
@@ -54,6 +55,7 @@ class _MainPageState extends State<MainPage> {
             selectedIcon: Icon(Icons.favorite),
             label: 'Favorites',
           ),
+          // CARRITO (caso 5): quita esta pestaña junto con CartPage en pages.
           NavigationDestination(
             icon: Icon(Icons.shopping_cart_outlined),
             selectedIcon: Icon(Icons.shopping_cart),

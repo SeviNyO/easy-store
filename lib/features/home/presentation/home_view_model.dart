@@ -44,6 +44,7 @@ class HomeViewModel extends ChangeNotifier {
 
     try {
       products = await getProducts.execute();
+      // CATEGORÍAS (caso 8): sin endpoint, quita esta llamada y el filtro.
       categories = await getCategories.execute();
       favorites = await getFavorites.execute();
     } catch (e) {
@@ -54,11 +55,13 @@ class HomeViewModel extends ChangeNotifier {
     }
   }
 
+  // BUSCADOR (caso 7): si lo quitas, elimina este método y sus dependencias.
   Future<void> search(String query) async {
     selectedCategory = null;
     await _loadProducts(() => searchProducts.execute(query));
   }
 
+  // CATEGORÍAS (caso 8): si lo quitas, elimina este método y sus dependencias.
   Future<void> filterByCategory(String? category) async {
     selectedCategory = category;
 

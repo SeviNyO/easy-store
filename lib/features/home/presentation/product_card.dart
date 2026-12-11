@@ -35,6 +35,7 @@ class ProductCard extends StatelessWidget {
                   const SizedBox(height: 148, child: Icon(Icons.error_outline)),
             ),
             const SizedBox(height: 8),
+            // TEXTOS TARJETA: cambia estos Text sin tocar favoritos ni navegación.
             Text(product.category, style: TextStyle(color: colors.primary)),
             Text(product.title, style: Theme.of(context).textTheme.titleMedium),
             Text('Rating: ${product.rating}   Stock: ${product.stock}'),
