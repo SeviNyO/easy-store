@@ -8,8 +8,8 @@
 
 ## Empieza aquí: adaptación en el examen
 
-1. **Mira una respuesta real de la API**: endpoint de lista, endpoint de búsqueda, forma del JSON y nombres/tipos de campos. No copies `limit=0` a otra API.
-2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// API` y cambia `baseUrl`, rutas, `productListPath` y parámetros. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL que muestra el error; si ves `FormatException`, revisa `productListPath`.
+1. **Mira una respuesta real de la API**: endpoint de lista, endpoint de búsqueda, forma del JSON y nombres/tipos de campos. No hay parámetros de paginación por defecto.
+2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// CAMBIAR URL`, `// LISTA`, `// ELEMENTO` y cambia solo sus valores. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL; si ves `FormatException`, revisa las rutas de lista y elemento.
 3. **`lib/features/home/infrastructure/remote/product_dto.dart` → casos 9–11:** busca `// CAMPOS`, adapta **todos** los campos requeridos. Si quieres conservar varios datos de un objeto o una lista de objetos, sigue el **caso 11**. Prueba Run: ¿se ven datos en las tarjetas?
 4. **Si la API no ofrece algo, quítalo con el caso correspondiente:** categorías → **8**, búsqueda → **7**, carrito → **5**, login → **4**, gesto de borrar → **6**. Busca en el código `// CATEGORÍAS`, `// BUSCADOR`, `// CARRITO`, etc. **El comentario señala dónde empezar; el caso incluye las otras referencias que también debes quitar.**
 5. **Cambia lo que se ve:** `product_card.dart` y `product_detail_page.dart` tienen `// TEXTOS TARJETA` y `// TEXTOS DETALLE`. Conserva la imagen grande del detalle. Prueba Home → búsqueda → detalle → favoritos; carrito/login solo si los mantuviste.
@@ -602,12 +602,12 @@ Future<List<Product>> searchProducts(String query) async {
 ```dart
 Future<List<ProductDto>> searchProducts(String query) {
   final Uri uri = Uri.parse('$baseUrl/$searchPath').replace(
-    queryParameters: {...listParameters, searchParameter: query},
+    queryParameters: {searchParameter: query},
   );
-  return _getProducts(uri);
+  return _getProducts(uri, isSearch: true);
 }
 ```
-**Después:** elimina ese método completo y `searchPath`/`searchParameter`; conserva `_getProducts` y `_getList`. Ya puedes borrar `lib/features/home/application/search_products_use_case.dart`.
+**Después:** elimina ese método completo y `searchPath`, `searchParameter`, `searchListPath`, `searchItemPath` y `searchListIsObject`; conserva `_getProducts` y `_getList`. Ya puedes borrar `lib/features/home/application/search_products_use_case.dart`.
 
 **Comprueba:** Run → ya no aparece la caja de búsqueda; Home y categorías todavía cargan. Si Dart menciona `searchProducts`, revisa los pasos 2–4.
 
@@ -756,8 +756,6 @@ Future<List<CategoryDto>> getCategories() async {
 Future<List<ProductDto>> getProductsByCategory(String category) {
   final Uri uri = Uri.parse(
     '$baseUrl/$categoryPath/${Uri.encodeComponent(category)}',
-  ).replace(
-    queryParameters: listParameters.isEmpty ? null : listParameters,
   );
   return _getProducts(uri);
 }
@@ -772,11 +770,9 @@ Future<List<ProductDto>> getProductsByCategory(String category) {
 
 ## !! CASO 9 — Backend: lista sola, envoltorio o contador
 
-### Paso 1 · `lib/features/home/infrastructure/remote/product_api.dart`
+### `lib/features/home/infrastructure/remote/product_api.dart` — cambia SOLO valores
 
-Abre el JSON real del backend. **Ya no tienes que reescribir `_getProducts`**: `_getList` recorre `productListPath` y acepta tanto una lista directa como una lista dentro de objetos. Cambia solo las líneas de configuración que correspondan:
-
-**Antes — valores de DummyJSON al comienzo de `ProductApi`:**
+**Configuración actual (DummyJSON):**
 ```dart
 final String baseUrl = 'https://dummyjson.com';
 final String productsPath = 'products';
@@ -785,41 +781,41 @@ final String searchParameter = 'q';
 final String categoryPath = 'products/category';
 final String categoriesPath = 'products/categories';
 final List<String> productListPath = const ['products'];
+final List<String> searchListPath = const ['products'];
 final List<String> categoryListPath = const [];
-final Map<String, String> listParameters = const {'limit': '0'};
+final List<String> productItemPath = const [];
+final List<String> searchItemPath = const [];
+final bool productListIsObject = false;
+final bool searchListIsObject = false;
 ```
 
-**Después — elige UNA ruta para la lista (no copies todas):**
+**JSON → pon esto en `productListPath` (o `searchListPath` si es búsqueda):**
+
+| Respuesta | Ruta de lista | Ruta de elemento | ¿Lista como objeto? |
+|---|---|---|---|
+| `[{...},{...}]` | `const []` | `const []` | `false` |
+| `{"count":5,"results":[...]}` | `const ['results']` | `const []` | `false` |
+| `{"data":{"items":[...]}}` | `const ['data','items']` | `const []` | `false` |
+| `[{"score":0.7,"show":{...}}]` | `const []` | `const ['show']` | `false` |
+| `{"count":5,"objeto1":{...},"objeto2":{...}}` | `const []` | `const []` | `true` |
+
+En la última fila, `true` recoge los valores que son objetos y omite `count`. `count` no es la lista. **No copies filas completas:** cambia solo las constantes que ya existen.
+
+**Ejemplo TVMaze (`/shows` y `/search/shows?q=office`):**
 ```dart
-// Respuesta {"products":[...]}:
-final List<String> productListPath = const ['products'];
-// Respuesta {"results":[...],"info":{"count":826}}:
-final List<String> productListPath = const ['results'];
-// Respuesta {"data":{"items":[...]}}:
-final List<String> productListPath = const ['data', 'items'];
-// Respuesta DIRECTA [{...},{...}]:
+final String baseUrl = 'https://api.tvmaze.com';
+final String productsPath = 'shows';
+final String searchPath = 'search/shows';
+final String searchParameter = 'q';
 final List<String> productListPath = const [];
+final List<String> searchListPath = const [];
+final List<String> productItemPath = const [];
+final List<String> searchItemPath = const ['show'];
 ```
 
-Deja **una sola declaración** de `productListPath`. Un nombre distinto (`{"data":[...]}`) se resuelve con `['data']`. No necesitas un parser nuevo para cada forma.
+**Si la API no tiene búsqueda:** sigue el caso 7; NO inventes un endpoint. **Si no tiene categorías:** sigue el caso 8 (Home las consulta al iniciar). Las rutas se escriben sin `/` inicial. La plantilla no pide páginas adicionales automáticamente.
 
-### Paso 2 · Configura las URL según el backend, no según DummyJSON
-
-**Ejemplo Rick and Morty — solo si ese es tu backend:**
-```dart
-final String baseUrl = 'https://rickandmortyapi.com/api';
-final String productsPath = 'character';
-final String searchPath = 'character';
-final String searchParameter = 'name';
-final List<String> productListPath = const ['results'];
-final Map<String, String> listParameters = const {};
-```
-
-La búsqueda se construye como `/character?name=rick`. **Quita `limit=0`** (`listParameters = const {}`) si la API no lo reconoce. Para otras API, busca sus rutas reales: algunas usan `/search` y otras usan la misma ruta con un parámetro. Si falla, la app ahora muestra `HTTP 404` (u otro estado) y **la URL solicitada**. Si el estado es 200 pero la lista no existe en esa ruta, muestra `FormatException` con el `path` esperado.
-
-**Categorías no son automáticas:** `getCategories()` sigue llamando a `categoriesPath` y `getProductsByCategory()` sigue usando `categoryPath`. Si tu backend no tiene esos endpoints, sigue el **caso 8** para quitar el filtro (incluye las llamadas de `HomeViewModel`); cambiar solo `productListPath` no basta. Antes de probar otra API, usa `listParameters = const {}` si su documentación no admite `limit=0`.
-
-### Paso 3 · Mapea los campos individuales
+### `lib/features/home/infrastructure/remote/product_dto.dart` — campos de cada objeto
 
 **Archivo:** `lib/features/home/infrastructure/remote/product_dto.dart`, método `ProductDto.fromJson`. `_getList` solo encuentra la lista, no traduce los campos de cada elemento.
 
@@ -836,11 +832,11 @@ thumbnail: json['image'],
 category: json['species'],
 ```
 
-El DTO actual exige también `id`, `description`, `price`, `rating` y `stock`. Si faltan, adapta **todos** los campos obligatorios a tu API; un `null` no se arregla cambiando `productListPath`. Para objetos anidados que acabarán en SQLite, guarda una cadena útil (por ejemplo `json['origin']['name']`), no el `Map` completo. Mira el **caso 10**.
+**TVMaze requiere adaptar también el DTO:** `image` es objeto o `null`, `rating.average` puede ser `null`, `genres` es una lista de textos. `ProductDto` todavía exige `id`, `description`, `price`, `rating` y `stock`. La configuración del API **no convierte esos campos**. Mira casos 10–11.
 
 ### Paso 4 · Entiende `info.count` y la paginación
 
-El lector extrae únicamente los elementos. `info.count`/`total` se ignoran **a propósito**; `products.length` es la cantidad cargada, no el total remoto cuando hay varias páginas. Si te exigen mostrar ese total, necesitas propagar `items + total` por `ProductApi` → repositorio → caso de uso → `HomeViewModel` → `HomePage`. Si te exigen más páginas, agrega paginación según esa API: la configuración del listado **no descarga páginas adicionales**.
+El lector ignora `count`/`total`; `products.length` es solo lo cargado. Si el examen exige total o más páginas, necesitas implementarlo aparte.
 
 ---
 
