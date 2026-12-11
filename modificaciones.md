@@ -328,35 +328,29 @@ const new({
 });
 ```
 
-**Antes — al final de `ListView.children`** (desde `SizedBox(height: 26)` hasta el cierre del botón; este ejemplo corresponde a Store, Ghibli tiene otros espacios/estilo):
+**Antes — al final de `Column.children`** (desde el espacio hasta el cierre del botón):
 ```dart
-SizedBox(height: 26),
-SizedBox(
-  width: double.infinity,
-  child: FilledButton.icon(
-    style: FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(48),
-    ),
-    onPressed: () async {
-      await cartViewModel.addProduct(product);
-      if (!context.mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added to cart')),
-      );
-    },
-    icon: Icon(Icons.add_shopping_cart),
-    label: Text('Add to cart'),
-  ),
+const SizedBox(height: 24),
+FilledButton.icon(
+  onPressed: () async {
+    await cartViewModel.addProduct(product);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Added to cart')),
+    );
+  },
+  icon: const Icon(Icons.add_shopping_cart),
+  label: const Text('Add to cart'),
 ),
 ```
-**Después — el `ListView.children` termina así**
+**Después — el `Column.children` termina así**
 ```dart
 Text('Brand: ${product.brand ?? 'No brand'}'),
+const SizedBox(height: 16),
+Text(product.description),
 ],
 ```
-Elimina también el import de `features/cart/presentation/cart_view_model.dart`. **No** quites el `IconButton` de favoritos del `SliverAppBar`.
+Elimina también el import de `features/cart/presentation/cart_view_model.dart`. **No** quites el `IconButton` de favoritos del `AppBar`.
 
 ### Paso 4 · `lib/core/service_locator.dart` (bloques desde línea 51; `CartViewModel` en 97)
 
@@ -822,7 +816,7 @@ thumbnail: json['image'],
 category: json['species'],
 ```
 
-El DTO actual exige también `id`, `description`, `price`, `rating` y `stock`. Si faltan, adapta **todos** los campos obligatorios a tu API; un `null` no se arregla cambiando `productListPath`. Para objetos anidados que acabarán en SQLite, guarda una cadena útil (por ejemplo `json['origin']['name']`), no el `Map` completo.
+El DTO actual exige también `id`, `description`, `price`, `rating` y `stock`. Si faltan, adapta **todos** los campos obligatorios a tu API; un `null` no se arregla cambiando `productListPath`. Para objetos anidados que acabarán en SQLite, guarda una cadena útil (por ejemplo `json['origin']['name']`), no el `Map` completo. Mira el **caso 10**.
 
 ### Paso 4 · Entiende `info.count` y la paginación
 
@@ -830,9 +824,27 @@ El lector extrae únicamente los elementos. `info.count`/`total` se ignoran **a 
 
 ---
 
+## !! CASO 10 — Campos que son objetos y pantallas fáciles de editar
+
+**Ejemplo de JSON:** `"origin": {"name": "Earth", "url": "..."}`. En `lib/features/home/infrastructure/remote/product_dto.dart`, `fromJson`, elige qué dato necesitas. Para mostrar solo el nombre:
+
+**Antes — si estabas leyendo todo el objeto:**
+```dart
+origin: json['origin'],
+```
+**Después — leer solo el nombre:**
+```dart
+origin: (json['origin'] as Map<String, dynamic>)['name'] as String,
+```
+`origin` es un **ejemplo**, no un campo que ya exista en `ProductDto`: si tu examen lo exige, añádelo como `String` también a `ProductDto`, `Product`, la conversión del repositorio y (si guardas favoritos) la entidad/tabla de SQLite. Si el objeto puede faltar, usa una comprobación y un valor por defecto. Si necesitas varios subcampos, léelos por separado o crea un modelo propio; **no guardes el `Map` directo en una columna `text`**.
+
+**Para cambiar lo visible:** `lib/features/home/presentation/product_card.dart` (tarjeta) y `product_detail_page.dart` (detalle) ahora tienen `Column(children: [...])` con `Text(product.campo)` e `Image.network(product.thumbnail)`. Agrega, cambia o quita los `Text` allí; la pantalla es desplazable. No confundas cambiar un `Text` con añadir un campo: primero debe existir en DTO → modelo → repositorio (y favoritos si corresponde). Conserva los botones de favoritos y carrito si el examen los pide.
+
+---
+
 ## !! EXTRA — Otros cambios frecuentes
 
-**URL del backend:** `lib/features/home/infrastructure/remote/product_api.dart`, `baseUrl` y rutas (`/products`, `/products/search`, etc.).
+**URL del backend:** `lib/features/home/infrastructure/remote/product_api.dart`, `baseUrl`, `productsPath` y `searchPath` (ver caso 9).
 
 **Pantalla inicial:** `lib/main.dart`. Antes: `home: OnBoardingPage()`; después: `home: const MainPage()` (añade el import de `MainPage`).
 
