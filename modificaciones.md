@@ -14,3 +14,4 @@ Abre solo el caso que necesitas. Las rutas de código parten de la raíz del pro
 - **Caso 10:** [Un atributo de un objeto](CASOS/CAMPOS.md)
 - **Caso 11:** [Atributos: elige un tipo según tu JSON](CASOS/ATRIBUTOS.md)
 - **Caso 12:** [Otros cambios frecuentes](CASOS/EXTRAS.md)
+- **Caso 13:** [Error al compilar Android](CASOS/COMPILACION.md)
