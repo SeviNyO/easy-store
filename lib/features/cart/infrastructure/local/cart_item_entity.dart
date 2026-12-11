@@ -16,10 +16,10 @@ class CartItemEntity {
   factory CartItemEntity.fromMap(Map<String, dynamic> map) {
     return CartItemEntity(
       id: map['id'],
-      title: map['title'],
-      price: (map['price'] as num).toDouble(),
-      thumbnail: map['thumbnail'],
-      quantity: map['quantity'],
+      title: map['title'] as String? ?? '',
+      price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      thumbnail: map['thumbnail'] as String? ?? '',
+      quantity: map['quantity'] as int? ?? 1,
     );
   }
 

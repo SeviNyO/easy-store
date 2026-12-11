@@ -1,6 +1,8 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'package:easy_store/core/product_database_schema.dart';
+
 class AppDatabase {
   Future<Database>? _database;
 
@@ -12,30 +14,12 @@ class AppDatabase {
     return openDatabase(
       path,
       version: 1,
-      onCreate: (db, version) async {
-        await db.execute('''
-          create table favorites (
-            id integer primary key,
-            title text,
-            description text,
-            category text,
-            price real,
-            rating real,
-            stock integer,
-            brand text,
-            thumbnail text
-          )
-        ''');
-        await db.execute('''
-          create table cart_items (
-            id integer primary key,
-            title text,
-            price real,
-            thumbnail text,
-            quantity integer
-          )
-        ''');
-      },
+      onCreate: (db, version) => ensureProductTables(db),
+      // Version callbacks run in a transaction; the schema check below may
+      // need its own transaction to archive an incompatible old table.
+      onUpgrade: (db, oldVersion, newVersion) async {},
+      onDowngrade: (db, oldVersion, newVersion) async {},
+      onOpen: ensureProductTables,
     );
   }
 }

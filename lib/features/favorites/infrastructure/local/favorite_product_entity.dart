@@ -24,14 +24,14 @@ class FavoriteProductEntity {
   factory FavoriteProductEntity.fromMap(Map<String, dynamic> map) {
     return FavoriteProductEntity(
       id: map['id'],
-      title: map['title'],
-      description: map['description'],
-      category: map['category'],
-      price: (map['price'] as num).toDouble(),
-      rating: (map['rating'] as num).toDouble(),
-      stock: map['stock'],
+      title: map['title'] as String? ?? '',
+      description: map['description'] as String? ?? '',
+      category: map['category'] as String? ?? '',
+      price: (map['price'] as num?)?.toDouble() ?? 0.0,
+      rating: (map['rating'] as num?)?.toDouble() ?? 0.0,
+      stock: map['stock'] as int? ?? 0,
       brand: map['brand'] as String?,
-      thumbnail: map['thumbnail'],
+      thumbnail: map['thumbnail'] as String? ?? '',
     );
   }
 
