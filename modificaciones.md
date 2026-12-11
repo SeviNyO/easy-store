@@ -918,91 +918,45 @@ origin: (json['origin'] as Map<String, dynamic>)['name'] as String,
 
 ---
 
-## !! CASO 11 — Atributos que no son String: copia solo el tipo que necesitas
+## !! CASO 11 — Si el JSON trae objetos/listas: primero prueba UN archivo
 
-**Ejemplo: `genres` es `[{"name":"Action","description":"Exciting"}]`. Este campo aún NO existe en la plantilla.** Para añadirlo, en cada archivo pon exactamente lo siguiente; conserva los otros campos.
+### Opción rápida: solo cambia `lib/features/home/infrastructure/remote/product_dto.dart`
 
-**1 · `lib/features/home/domain/product.dart` → dentro de `class Product` y de `const new({ ... })`:**
+Si la pantalla solo necesita **un dato** de cada objeto, convierte el JSON a los campos que Product YA tiene. En `ProductDto.fromJson`, pon las líneas que te correspondan:
+
 ```dart
-final List<Map<String, dynamic>> genres;
-// Dentro de const new({ ... }):
-this.genres = const [],
+// {"image":{"medium":"https://ejemplo.com/a.jpg"}} → String thumbnail.
+thumbnail: (json['image'] as Map<String, dynamic>?)?['medium'] as String? ?? '',
+// {"rating":{"average":8.2}} → double rating (si es null, 0).
+rating: ((json['rating'] as Map<String, dynamic>?)?['average'] as num?)?.toDouble() ?? 0.0,
+// {"genres":["Drama","Comedy"]} → String category.
+category: List<String>.from((json['genres'] as List?) ?? []).join(', '),
 ```
 
-**2 · `lib/features/home/infrastructure/remote/product_dto.dart` → campo, constructor y `fromJson`:**
-```dart
-final List<Map<String, dynamic>> genres;
-// Dentro de const new({ ... }):
-required this.genres,
-// Dentro de return ProductDto( ... ):
-genres: ((json['genres'] as List?) ?? [])
-    .map((item) => Map<String, dynamic>.from(item as Map))
-    .toList(),
-```
+**No añadas estas líneas si tu API usa otros nombres.** Mantén `id`, `title`, `price` y demás campos requeridos; adáptalos también si cambian. Con esta opción **Product, repositorio, pantalla, Favoritos y SQLite no necesitan cambios**: reciben `String`/`double` como antes. En pantalla usa `product.thumbnail`, `product.rating` o `product.category` normalmente. Si el valor era `null`, se usa `''` o `0.0`.
 
-**3 · `lib/features/home/infrastructure/product_repository_impl.dart` → dentro de `Product _toProduct`, en `return Product(`:**
-```dart
-genres: dto.genres,
-```
+### Opción objeto COMPLETO: ejemplo de `rating` para Favoritos
 
-**4 · `lib/features/home/presentation/product_detail_page.dart` → dentro de `Column(children: [ ... ])`, junto a los otros `Text`:**
-```dart
-const Text('Géneros:'),
-...product.genres.map(
-  (genre) => Text('${genre['name']}: ${genre['description']}'),
-),
-```
-**Sí se copian los `...` delante de `product.genres.map`**: Dart los necesita para insertar todos los `Text` en la columna. **Si no guardarás géneros en Favoritos, termina aquí.**
+Si necesitas **más de un atributo** (`average`, `votes`, etc.), no puedes meter el `Map` en un `double` ni guardarlo directamente en SQLite. En ese caso sí hay varios archivos:
 
-**5 · Solo si también guardarás géneros en Favoritos:**
-
-`lib/features/favorites/infrastructure/local/favorite_product_entity.dart` → al inicio importa `dart:convert`; añade el campo, constructor, lectura y escritura:
-```dart
-import 'dart:convert';
-// Dentro de class FavoriteProductEntity:
-final List<Map<String, dynamic>> genres;
-// Dentro de const new({ ... }):
-required this.genres,
-// Dentro de FavoriteProductEntity.fromMap → return FavoriteProductEntity(:
-genres: (jsonDecode((map['genres'] as String?) ?? '[]') as List)
-    .map((item) => Map<String, dynamic>.from(item as Map))
-    .toList(),
-// Dentro de toMap() → return {:
-'genres': jsonEncode(genres),
-```
-`lib/features/favorites/infrastructure/favorite_repository_impl.dart` → en `getFavorites()` dentro de `Product(`, y en `addFavorite()` dentro de `FavoriteProductEntity(`:
-```dart
-genres: entity.genres, // getFavorites → Product(
-genres: product.genres, // addFavorite → FavoriteProductEntity(
-```
-`lib/core/app_database.dart` → dentro de `create table favorites`, antes de `thumbnail text`:
-```sql
-genres text not null default '[]',
-```
-Si ya abriste la app y **necesitas conservar favoritos**, sube `version: 1` a `version: 2` y añade a `openDatabase`:
+1. `product_dto.dart` y `product.dart`: añade `final Map<String, dynamic> ratingInfo;` y el argumento `required this.ratingInfo,` en el DTO; en Product usa `this.ratingInfo = const {},`. En `ProductDto.fromJson` añade `ratingInfo: Map<String, dynamic>.from((json['rating'] as Map?) ?? {}),`. **Si `rating` también viene como objeto, cambia además la línea `rating:` por la conversión a `double` de la opción rápida**: el campo viejo `Product.rating` sigue siendo obligatorio.
+2. `product_repository_impl.dart` → en `_toProduct` añade `ratingInfo: dto.ratingInfo,`.
+3. `favorite_product_entity.dart` → añade `final Map<String, dynamic> ratingInfo;`, `required this.ratingInfo,` e `import 'dart:convert';`. En `fromMap`: `ratingInfo: Map<String, dynamic>.from(jsonDecode((map['ratingInfo'] as String?) ?? '{}') as Map),`. En `toMap()`: `'ratingInfo': jsonEncode(ratingInfo),`.
+4. `favorite_repository_impl.dart` → en `Product(` añade `ratingInfo: entity.ratingInfo,`; en `FavoriteProductEntity(` añade `ratingInfo: product.ratingInfo,`.
+5. `app_database.dart` → en `favorites` añade `ratingInfo text not null default '{}',` (con coma si hay columnas después). Si la base ya existe **y necesitas conservar los datos**, cambia `version: 1` a `version: 2` y añade a `openDatabase`:
 ```dart
 onUpgrade: (db, oldVersion, newVersion) async {
   if (oldVersion < 2) {
     await db.execute(
-      "alter table favorites add column genres text not null default '[]'",
+      "alter table favorites add column ratingInfo text not null default '{}'",
     );
   }
 },
 ```
-**No** hagas esa migración dos veces si ya existe la columna; tampoco desinstales la app si necesitas conservar datos.
+Si ya hay otra migración o la columna existe, no repitas el `alter table`.
+6. `product_detail_page.dart` → dentro de `children: [` pon `Text('Rating: ${product.ratingInfo['average'] ?? 'Sin puntaje'}'),`.
 
-**Otros tipos — en `ProductDto.fromJson` usa la asignación indicada; mismo tipo en DTO y Product, y `campo: dto.campo` en `_toProduct`:**
-
-| JSON | Tipo | `fromJson` | En tarjeta/detalle |
-|---|---|---|---|
-| `5` | `int` | `stock: json['stock'] as int,` | `Text('${product.stock}')` |
-| `4.5` o `4` | `double` | `rating: (json['rating'] as num).toDouble(),` | `Text(product.rating.toStringAsFixed(1))` |
-| `true` | `bool` | `active: json['active'] as bool,` | `Text(product.active ? 'Sí' : 'No')` |
-| `["A","B"]` | `List<String>` | `tags: List<String>.from(json['tags'] as List),` | `Text(product.tags.join(', '))` |
-| `{"name":"Earth"}` | `Map<String, dynamic>` | `origin: Map<String, dynamic>.from(json['origin'] as Map),` | `Text('${product.origin['name']}')` |
-| `"2025-03-07"` | **`String` (fecha)** | `publishedAt: json['publishedAt'] as String,` | `Text('Fecha: ${product.publishedAt}')` |
-
-**Fecha:** sí, **déjala como `String`** si solo quieres verla o guardarla: no necesitas `DateTime` ni paquetes. Si añades un campo nuevo que NO guardarás en Favoritos, en el constructor de `Product` pon un valor por defecto (`this.genres = const []`, `this.tags = const []`, `this.active = false` o `this.publishedAt = ''`) para que los favoritos existentes sigan funcionando. Si SÍ lo guardarás: en `favorite_product_entity.dart` y `app_database.dart` usa `integer` para `bool` (`active ? 1 : 0` al guardar y `(map['active'] as int) == 1` al leer), `real` para `double`, `integer` para `int`, `text` para fechas y `jsonEncode`/`jsonDecode` con columna `text` para listas y mapas; sigue el paso 5 de `genres`.
+**Recomendado en examen:** usa la opción rápida salvo que te pidan explícitamente conservar todos los datos del objeto. Para listas de objetos se usa el mismo patrón: `List<Map<String, dynamic>>` en DTO y Product, `jsonEncode`/`jsonDecode` en Favoritos. Una fecha que solo se muestra o guarda puede seguir siendo `String`.
 
 ---
 
