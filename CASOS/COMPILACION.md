@@ -1,13 +1,35 @@
-# CASO 13 — Error al compilar Android
+# CASO 13 — Error de Gradle al iniciar Android
 
-**Busca la línea `* What went wrong:`.** La advertencia anterior puede no ser el error.
+**Desde la raíz del proyecto**, ejecuta:
+```bash
+flutter doctor -v
+flutter pub get
+flutter run
+```
+Si falla, busca `* What went wrong:`. **La primera advertencia no siempre es el error.**
 
-**Si dice** `Android Gradle Plugin version 9.1.0 is lower than Flutter's minimum ... 9.1.1`:
+## A · `Android Gradle Plugin version 9.1.0 is lower than Flutter's minimum ... 9.1.1`
 
-1. **Archivo: `android/settings.gradle.kts`**, dentro de `plugins`: busca `id("com.android.application") version "9.1.0" apply false`.
-2. **En tu copia local**, cambia **solo `9.1.0` por `9.1.1`** y ejecuta `flutter run`. No edites `android/app/build.gradle.kts` por el `line: 1` del error: la versión se declara en `settings.gradle.kts`.
-3. **En el laboratorio**, primero ejecuta `flutter --version`: si su Flutter exige otra versión mínima, sigue **el número del mensaje de error de esa máquina**, no uno copiado de otra instalación.
+**Archivo:** `android/settings.gradle.kts` → bloque `plugins`.
 
-**`Gradle 9.3.1 will soon be dropped` es un aviso futuro**, no la causa de este error. No actualices Gradle por ese aviso ni uses `--android-skip-build-dependency-validation` como solución.
+**Solo en la PC donde aparezca ese error**, reemplaza esta línea:
+```kotlin
+id("com.android.application") version "9.1.0" apply false
+```
+por:
+```kotlin
+id("com.android.application") version "9.1.1" apply false
+```
+Después ejecuta `flutter pub get` y `flutter run`. **No edites `android/app/build.gradle.kts`** aunque el error mencione su línea 1: la versión está en `settings.gradle.kts`.
 
-**La plantilla del repositorio conserva sus versiones actuales.** Este caso es una instrucción para cuando tu Flutter local requiera otras.
+Si el mensaje pide **otro mínimo**, usa el número indicado por **el Flutter de esa PC**. Antes de cambiar nada en el laboratorio, comprueba `flutter --version`.
+
+## B · `Gradle 9.3.1 will soon be dropped`
+
+**Es una advertencia, no el fallo de arriba.** No cambies nada por este aviso.
+
+**Solo si Flutter dice que Gradle ya es inferior al mínimo obligatorio**, abre `android/gradle/wrapper/gradle-wrapper.properties` y cambia **el número** en `distributionUrl` por la versión mínima que pida ese mensaje. No cambies Gradle para resolver el error A.
+
+**No uses** `--android-skip-build-dependency-validation` como arreglo permanente. Si `flutter doctor -v` señala Java o Android SDK faltantes, instala/configura esos componentes en esa PC; no son cambios del proyecto.
+
+**La plantilla del repositorio mantiene sus versiones originales.** Estas instrucciones se aplican únicamente cuando una instalación de Flutter muestra ese error.
