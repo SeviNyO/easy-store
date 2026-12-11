@@ -2,69 +2,69 @@ import 'package:easy_store/features/auth/presentation/login_page.dart';
 import 'package:flutter/material.dart';
 
 class OnBoardingPage extends StatelessWidget {
+  // Replace this file with any PNG, or change the path for a JPG/WebP.
+  static const String imagePath = 'assets/images/background.png';
+  static const String title = 'Easy Store';
+  static const String message =
+      'Find products, save your favorites and fill your cart.';
+  static const String buttonText = 'Continue';
+
   const new({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Stack(
-        alignment: AlignmentGeometry.bottomCenter,
-        children: [
-          Image.asset(
-            'assets/images/background.png',
-            width: double.infinity,
-            height: double.infinity,
-            fit: BoxFit.cover,
-          ),
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentGeometry.topCenter,
-                end: AlignmentGeometry.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Theme.of(context).colorScheme.shadow.withAlpha(200),
-                ],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 18,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Easy Store',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: SizedBox(
+                      height: constraints.maxHeight * 0.55,
+                      width: double.infinity,
+                      child: Image.asset(imagePath, fit: BoxFit.contain),
                     ),
                   ),
-                  Text(
-                    'Find products, save your favorites and fill your cart.',
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: Colors.white),
-                    textAlign: TextAlign.center,
-                  ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => LoginPage()),
-                        );
-                      },
-                      child: Text('Continue'),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                    child: Column(
+                      spacing: 18,
+                      children: [
+                        Text(
+                          title,
+                          style: Theme.of(context).textTheme.headlineMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        Text(
+                          message,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const LoginPage(),
+                              ),
+                            ),
+                            child: const Text(buttonText),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

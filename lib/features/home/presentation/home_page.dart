@@ -100,6 +100,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                           child: ProductCard(
                             product: product,
+                            imageOnTop: true,
                             isFavorite: widget.viewModel.isFavorite(product.id),
                             onToggleFavorite: () =>
                                 widget.viewModel.toggleFavoriteProduct(product),
