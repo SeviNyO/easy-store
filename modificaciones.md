@@ -10,7 +10,7 @@
 
 1. **Mira una respuesta real de la API**: endpoint de lista, endpoint de búsqueda, forma del JSON y nombres/tipos de campos. No copies `limit=0` a otra API.
 2. **`lib/features/home/infrastructure/remote/product_api.dart` → caso 9:** busca `// API` y cambia `baseUrl`, rutas, `productListPath` y parámetros. Si no hay endpoint de categorías, **haz primero el caso 8**: Home también lo consulta al iniciar. Prueba **Run**: ¿aparece la primera página? Si ves HTTP 404, revisa la URL que muestra el error; si ves `FormatException`, revisa `productListPath`.
-3. **`lib/features/home/infrastructure/remote/product_dto.dart` → casos 9–10:** busca `// CAMPOS`, adapta **todos** los campos requeridos. Si un atributo es objeto, extrae el subcampo que usarás. Prueba Run: ¿se ven datos en las tarjetas?
+3. **`lib/features/home/infrastructure/remote/product_dto.dart` → casos 9–11:** busca `// CAMPOS`, adapta **todos** los campos requeridos. Si quieres conservar varios datos de un objeto o una lista de objetos, sigue el **caso 11**. Prueba Run: ¿se ven datos en las tarjetas?
 4. **Si la API no ofrece algo, quítalo con el caso correspondiente:** categorías → **8**, búsqueda → **7**, carrito → **5**, login → **4**, gesto de borrar → **6**. Busca en el código `// CATEGORÍAS`, `// BUSCADOR`, `// CARRITO`, etc. **El comentario señala dónde empezar; el caso incluye las otras referencias que también debes quitar.**
 5. **Cambia lo que se ve:** `product_card.dart` y `product_detail_page.dart` tienen `// TEXTOS TARJETA` y `// TEXTOS DETALLE`. Conserva la imagen grande del detalle. Prueba Home → búsqueda → detalle → favoritos; carrito/login solo si los mantuviste.
 
@@ -859,6 +859,151 @@ origin: (json['origin'] as Map<String, dynamic>)['name'] as String,
 `origin` es un **ejemplo**, no un campo que ya exista en `ProductDto`: si tu examen lo exige, añádelo como `String` también a `ProductDto`, `Product`, la conversión del repositorio y (si guardas favoritos) la entidad/tabla de SQLite. Si el objeto puede faltar, usa una comprobación y un valor por defecto. Si necesitas varios subcampos, léelos por separado o crea un modelo propio; **no guardes el `Map` directo en una columna `text`**.
 
 **Para cambiar lo visible:** `lib/features/home/presentation/product_card.dart` (tarjeta) y `product_detail_page.dart` (detalle) tienen `Column(children: [...])` con `Text(product.campo)`. Agrega, cambia o quita los `Text` allí; la pantalla es desplazable. La **imagen grande del detalle** está en `SliverAppBar > FlexibleSpaceBar > Image.network(product.thumbnail)`, separada de los textos. No confundas cambiar un `Text` con añadir un campo: primero debe existir en DTO → modelo → repositorio (y favoritos si corresponde). Conserva los botones de favoritos y carrito si el examen los pide.
+
+---
+
+## !! CASO 11 — Tipos distintos de String (listas, objetos, números, booleanos y fechas)
+
+**No tienes que crear otra clase** si solo necesitas leer y mostrar las propiedades de un objeto. Este caso usa un campo **nuevo de ejemplo** llamado `genres`: aún NO existe en la plantilla. El JSON de ejemplo es:
+
+```json
+{"genres":[{"name":"Action","description":"Exciting"},{"name":"Comedy","description":"Funny"}]}
+```
+
+Los pasos son **acumulativos**: primero 1–4 para verlo en Home y Detalle; **solo si quieres que se conserve en Favoritos**, sigue también 5–7. No pegues `...` en Dart: significa «deja tus otros campos tal como están». Si la API usa otras claves, cambia `'genres'`, `'name'` y `'description'` según su JSON.
+
+### Paso 1 · `lib/features/home/domain/product.dart`
+
+Dentro de `class Product`, junto a los demás `final`, **añade**:
+```dart
+final List<Map<String, dynamic>> genres;
+```
+Dentro de `const new({ ... })`, junto a los demás argumentos, **añade**:
+```dart
+this.genres = const [],
+```
+No borres `id`, `title` ni los otros campos que utiliza la aplicación. El valor `[]` permite que `FavoriteRepositoryImpl` siga creando `Product` **aunque NO hagas los pasos de guardar géneros en Favoritos**; en ese caso un favorito recuperado tendrá géneros vacíos. Si tu API omite `genres`, el DTO del paso 2 también devolverá `[]`.
+
+### Paso 2 · `lib/features/home/infrastructure/remote/product_dto.dart`
+
+En `class ProductDto`, **añade el mismo campo y argumento**:
+```dart
+final List<Map<String, dynamic>> genres;
+// Dentro de const new({ ... }):
+required this.genres,
+```
+Dentro de `ProductDto.fromJson`, en `return ProductDto(`, **añade una asignación** junto a `thumbnail: ...`:
+```dart
+genres: ((json['genres'] as List?) ?? [])
+    .map((item) => Map<String, dynamic>.from(item as Map))
+    .toList(),
+```
+Este código conserva **todos** los datos de cada género (`name`, `description`, etc.). Si `genres` falta o es `null`, devuelve lista vacía. Si es otra estructura, mira el JSON real antes de cambiar el cast. **No cambies `product_api.dart`** para este campo: ese archivo encuentra la lista de *productos*, no los atributos de cada producto.
+
+### Paso 3 · `lib/features/home/infrastructure/product_repository_impl.dart`
+
+Busca `Product _toProduct(ProductDto dto)` y, **dentro de `return Product(`**, añade:
+```dart
+genres: dto.genres,
+```
+Sin este paso, `Product` usaría el valor vacío `[]` y no mostraría los géneros de la API.
+
+### Paso 4 · Mostrarlo: tarjeta y detalle
+
+En `lib/features/home/presentation/product_detail_page.dart`, busca `// TEXTOS DETALLE` y, **dentro de `Column(children: [ ... ])`**, agrega después de `Text(product.description)`:
+```dart
+const Text('Géneros:'),
+...product.genres.map(
+  (genre) => Text(
+    '${genre['name'] ?? 'Sin nombre'}: ${genre['description'] ?? 'Sin descripción'}',
+  ),
+),
+```
+Los tres puntos **antes de `product.genres.map` SÍ se escriben**: son la sintaxis de Dart que mete un `Text` por cada género en `children`. Los tres puntos usados como `...` en explicaciones NO se copian. Si solo quieres los nombres en `lib/features/home/presentation/product_card.dart`, busca `// TEXTOS TARJETA` y añade entre los otros `Text`:
+```dart
+Text('Géneros: ${product.genres.map((g) => g['name']).join(', ')}'),
+```
+Pulsa **Run**. En este momento debería verse en Home/Detalle; si no lo guardarás en Favoritos, **detente aquí** (al recuperar un favorito, `genres` estará vacío). Si quieres conservarlos al cerrar/reabrir la app, sigue los pasos 5–7.
+
+### Paso 5 · `lib/features/favorites/infrastructure/local/favorite_product_entity.dart`
+
+SQLite no guarda una `List` ni un `Map` directamente. En la entidad añade:
+```dart
+final List<Map<String, dynamic>> genres;
+// Dentro de const new({ ... }):
+required this.genres,
+```
+Al inicio del archivo añade `import 'dart:convert';`. Dentro de `FavoriteProductEntity.fromMap`, en `return FavoriteProductEntity(`, añade:
+```dart
+genres: ((jsonDecode((map['genres'] as String?) ?? '[]')) as List)
+    .map((item) => Map<String, dynamic>.from(item as Map))
+    .toList(),
+```
+Dentro de `toMap()` (el `return { ... }`), añade:
+```dart
+'genres': jsonEncode(genres),
+```
+`jsonEncode` transforma la lista a texto para SQLite; `jsonDecode` la reconstruye cuando vuelves a abrir Favoritos.
+
+### Paso 6 · `lib/features/favorites/infrastructure/favorite_repository_impl.dart`
+
+En `getFavorites()`, dentro de `Product(`, añade `genres: entity.genres,`. En `addFavorite()`, dentro de `FavoriteProductEntity(`, añade `genres: product.genres,`. **Son dos sitios distintos**: leer y guardar.
+
+### Paso 7 · `lib/core/app_database.dart` (tabla `favorites`)
+
+En `create table favorites (` añade una columna **antes de `thumbnail text`**:
+```sql
+genres text not null default '[]',
+```
+Si la app YA creó `easy_store.db` antes, `onCreate` no vuelve a ejecutarse. Para **conservar tus favoritos**, cambia `version: 1` por `version: 2` y añade `onUpgrade` como argumento de `openDatabase`, después de `onCreate`:
+```dart
+onUpgrade: (db, oldVersion, newVersion) async {
+  if (oldVersion < 2) {
+    await db.execute(
+      "alter table favorites add column genres text not null default '[]'",
+    );
+  }
+},
+```
+La columna nueva conserva las filas anteriores usando `[]`. **No desinstales la app si necesitas sus datos.** Si ya tienes una versión mayor o una columna `genres`, adapta la migración: no repitas `alter table`.
+
+### Otras formas de atributo: qué escribir exactamente
+
+Usa el mismo orden de archivos (DTO → Product → repositorio → presentación → Favoritos/SQLite si se guarda), sustituyendo `genres` por tu nombre. Añade `final Tipo campo;` y el argumento en los constructores de DTO y Product como en los pasos 1–2; dentro de `_toProduct`, pasa `campo: dto.campo,` como en el paso 3. Si no vas a guardar un campo **nuevo** en Favoritos, da un valor por defecto al argumento de `Product` (por ejemplo `this.active = false`, `this.tags = const []`, `this.origin = const {}`) para que siga compilando al reconstruir favoritos. Cada fila muestra **el tipo del campo en DTO y Product**, **la asignación dentro de `ProductDto.fromJson`**, y **el widget en tarjeta/detalle**:
+
+| JSON de ejemplo | Tipo / `fromJson` | Mostrar |
+|---|---|---|
+| `"stock": 5` | `int` / `stock: json['stock'] as int,` | `Text('Stock: ${product.stock}')` |
+| `"rating": 4.5` (o `4`) | `double` / `rating: (json['rating'] as num).toDouble(),` | `Text(product.rating.toStringAsFixed(1))` |
+| `"active": true` | `bool` / `active: json['active'] as bool,` | `Text(product.active ? 'Activo' : 'Inactivo')` |
+| `"tags": ["A", "B"]` | `List<String>` / `tags: List<String>.from(json['tags'] as List),` | `Text(product.tags.join(', '))` |
+| `"origin": {"name": "Earth", "url": "..."}` | `Map<String, dynamic>` / `origin: Map<String, dynamic>.from(json['origin'] as Map),` | `Text('${product.origin['name']}')` |
+| `"publishedAt": "2025-03-07T12:30:00Z"` | **`String` (más fácil)** / `publishedAt: json['publishedAt'] as String,` | `Text('Fecha: ${product.publishedAt}')` |
+
+**Fechas:** sí, **déjalas como `String`** si solo las vas a mostrar o guardar. Si quieres mostrar `día/mes/año` y la API trae una fecha ISO válida, en el `build` del detalle, **antes de `return Scaffold(...)`**, escribe:
+```dart
+final DateTime? date = DateTime.tryParse(product.publishedAt);
+```
+Y dentro de `Column(children: [ ... ])` usa:
+```dart
+Text(date == null
+    ? product.publishedAt
+    : '${date.day}/${date.month}/${date.year}'),
+```
+No hace falta instalar `intl`. `publishedAt` también debe añadirse a `ProductDto`, `Product`, `_toProduct` y, si se guarda, a Favoritos y a la tabla (columna `text` y migración), igual que en los pasos anteriores. Si NO lo guardarás en Favoritos, declara `this.publishedAt = ''` en el constructor de `Product` para que los favoritos antiguos puedan reconstruirse. Si la API manda otra forma, como `07/03/2025`, `tryParse` puede devolver `null`: en ese caso se muestra el texto original.
+
+**SQLite para las otras filas:** si NO vas a guardarlas en Favoritos, omite los pasos 5–7. Si SÍ, repite los archivos de los pasos 5–7, pero usa exactamente la conversión de tu tipo. En todos los casos añade el campo a **ambos constructores** en `favorite_repository_impl.dart` (`entity.campo` al leer y `product.campo` al guardar), además del campo y `required this.campo` en `FavoriteProductEntity`:
+
+| Tipo | Columna en `favorites` | `toMap()` en la entidad | `fromMap()` en la entidad |
+|---|---|---|---|
+| `int stock` | `stock integer` (ya existe) | `'stock': stock,` (ya existe) | `stock: map['stock'] as int,` |
+| `double rating` | `rating real` (ya existe) | `'rating': rating,` (ya existe) | `rating: (map['rating'] as num).toDouble(),` |
+| `bool active` | `active integer` | `'active': active ? 1 : 0,` | `active: (map['active'] as int) == 1,` |
+| `String publishedAt` | `publishedAt text` | `'publishedAt': publishedAt,` | `publishedAt: map['publishedAt'] as String,` |
+| `List<String> tags` | `tags text` | `'tags': jsonEncode(tags),` | `tags: List<String>.from(jsonDecode(map['tags'] as String) as List),` |
+| `Map<String, dynamic> origin` | `origin text` | `'origin': jsonEncode(origin),` | `origin: Map<String, dynamic>.from(jsonDecode(map['origin'] as String) as Map),` |
+
+Para `tags` y `origin`, importa `dart:convert` en la entidad, igual que para `genres`. Las columnas **nuevas** necesitan el mismo procedimiento de migración que `genres`, pero con un número de versión nuevo y un valor `default` apropiado (`'[]'` para listas, `'{}'` para objetos, `0` para booleanos, `''` para texto). No añadas `stock` ni `rating` otra vez: **ya existen** en la plantilla.
 
 ---
 
