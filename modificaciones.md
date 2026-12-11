@@ -591,12 +591,13 @@ Future<List<Product>> searchProducts(String query) async {
 **Antes — `product_api.dart`**
 ```dart
 Future<List<ProductDto>> searchProducts(String query) {
-  final Uri uri = Uri.parse('$baseUrl/products/search')
-      .replace(queryParameters: {'q': query, 'limit': '0'});
+  final Uri uri = Uri.parse('$baseUrl/$searchPath').replace(
+    queryParameters: {...listParameters, searchParameter: query},
+  );
   return _getProducts(uri);
 }
 ```
-**Después:** elimina ese método completo; conserva `_getProducts`. En Ghibli, el formato de esas líneas difiere un poco, pero el método y el cambio son los mismos. Ya puedes borrar `lib/features/home/application/search_products_use_case.dart`.
+**Después:** elimina ese método completo y `searchPath`/`searchParameter`; conserva `_getProducts` y `_getList`. Ya puedes borrar `lib/features/home/application/search_products_use_case.dart`.
 
 ---
 
@@ -736,22 +737,20 @@ Future<List<Product>> getProductsByCategory(String category) async {
 **Antes — `product_api.dart`:**
 ```dart
 Future<List<CategoryDto>> getCategories() async {
-  final Uri uri = Uri.parse('$baseUrl/products/categories');
-  final http.Response response = await http.get(uri);
-  if (response.statusCode == HttpStatus.ok) {
-    final List jsons = jsonDecode(response.body);
-    return jsons.map((json) => CategoryDto.fromJson(json)).toList();
-  }
-  throw Exception('Failed to load categories');
+  final Uri uri = Uri.parse('$baseUrl/$categoriesPath');
+  final items = await _getList(uri, categoryListPath);
+  return items.map(CategoryDto.fromJson).toList();
 }
 Future<List<ProductDto>> getProductsByCategory(String category) {
   final Uri uri = Uri.parse(
-    '$baseUrl/products/category/${Uri.encodeComponent(category)}',
-  ).replace(queryParameters: {'limit': '0'});
+    '$baseUrl/$categoryPath/${Uri.encodeComponent(category)}',
+  ).replace(
+    queryParameters: listParameters.isEmpty ? null : listParameters,
+  );
   return _getProducts(uri);
 }
 ```
-**Después:** elimina ambos métodos y el import de `category_dto.dart`. Deja `_getProducts`, `getProducts` y `searchProducts` si aún lo usas. Ya puedes borrar `get_categories_use_case.dart`, `get_products_by_category_use_case.dart`, `category.dart` y `category_dto.dart` de `lib/features/home/` si no quedan referencias.
+**Después:** elimina ambos métodos, `categoryPath`, `categoriesPath`, `categoryListPath` y el import de `category_dto.dart`. Deja `_getProducts`, `_getList`, `getProducts` y `searchProducts` si aún lo usas. Ya puedes borrar `get_categories_use_case.dart`, `get_products_by_category_use_case.dart`, `category.dart` y `category_dto.dart` de `lib/features/home/` si no quedan referencias.
 
 > **Conserva `Product.category` y `ProductDto.category`:** quitar el *filtro* no significa quitar la categoría que muestran las tarjetas. Si eliminaste tanto búsqueda como filtro, `_loadProducts` ya no se usa y puedes quitarlo.
 
@@ -759,41 +758,75 @@ Future<List<ProductDto>> getProductsByCategory(String category) {
 
 ## !! CASO 9 — Backend: lista sola, envoltorio o contador
 
-### Paso 1 · Ver el JSON real
+### Paso 1 · `lib/features/home/infrastructure/remote/product_api.dart`
 
-En `lib/features/home/infrastructure/remote/product_api.dart`, método `_getProducts` (línea **48 Ghibli / 46 Store**), la plantilla espera `{"products":[...],"total":100}`. Usa la lista e **ignora** `total`. No adivines el formato de otro backend.
+Abre el JSON real del backend. **Ya no tienes que reescribir `_getProducts`**: `_getList` recorre `productListPath` y acepta tanto una lista directa como una lista dentro de objetos. Cambia solo las líneas de configuración que correspondan:
 
-**Antes (DummyJSON)**
+**Antes — valores de DummyJSON al comienzo de `ProductApi`:**
 ```dart
-final Map<String, dynamic> json = jsonDecode(response.body);
-final List jsons = json['products'];
-return jsons.map((json) => ProductDto.fromJson(json)).toList();
+final String baseUrl = 'https://dummyjson.com';
+final String productsPath = 'products';
+final String searchPath = 'products/search';
+final String searchParameter = 'q';
+final String categoryPath = 'products/category';
+final String categoriesPath = 'products/categories';
+final List<String> productListPath = const ['products'];
+final List<String> categoryListPath = const [];
+final Map<String, String> listParameters = const {'limit': '0'};
 ```
 
-### Paso 2 · Elige **solo uno** de estos «Después»
-
-**Si viene `{"data":[...],"count":100}`:** cambia `json['products']` por `json['data']`. No necesitas `count` si no lo mostrarás.
-
-**Si viene `{"results":[...],"total":100}`:** cambia `json['products']` por `json['results']`.
-
-**Si viene `{"data":{"items":[...],"total":100}}`:** cambia la línea de la lista por:
+**Después — elige UNA ruta para la lista (no copies todas):**
 ```dart
-final List jsons = (json['data'] as Map<String, dynamic>)['items'] as List;
+// Respuesta {"products":[...]}:
+final List<String> productListPath = const ['products'];
+// Respuesta {"results":[...],"info":{"count":826}}:
+final List<String> productListPath = const ['results'];
+// Respuesta {"data":{"items":[...]}}:
+final List<String> productListPath = const ['data', 'items'];
+// Respuesta DIRECTA [{...},{...}]:
+final List<String> productListPath = const [];
 ```
 
-**Si viene una lista directa `[{...},{...}]`:** sustituye **las tres líneas de «Antes»** por:
+Deja **una sola declaración** de `productListPath`. Un nombre distinto (`{"data":[...]}`) se resuelve con `['data']`. No necesitas un parser nuevo para cada forma.
+
+### Paso 2 · Configura las URL según el backend, no según DummyJSON
+
+**Ejemplo Rick and Morty — solo si ese es tu backend:**
 ```dart
-final List<dynamic> jsons = jsonDecode(response.body) as List<dynamic>;
-return jsons
-    .map((item) => ProductDto.fromJson(item as Map<String, dynamic>))
-    .toList();
+final String baseUrl = 'https://rickandmortyapi.com/api';
+final String productsPath = 'character';
+final String searchPath = 'character';
+final String searchParameter = 'name';
+final List<String> productListPath = const ['results'];
+final Map<String, String> listParameters = const {};
 ```
 
-### Paso 3 · ¿Te piden mostrar el total?
+La búsqueda se construye como `/character?name=rick`. **Quita `limit=0`** (`listParameters = const {}`) si la API no lo reconoce. Para otras API, busca sus rutas reales: algunas usan `/search` y otras usan la misma ruta con un parámetro. Si falla, la app ahora muestra `HTTP 404` (u otro estado) y **la URL solicitada**. Si el estado es 200 pero la lista no existe en esa ruta, muestra `FormatException` con el `path` esperado.
 
-Si **no**, ya terminaste. Si **sí**, `List<ProductDto>` no lleva `total`: crea un resultado con `items` y `total` y pásalo por `ProductApi` → `ProductRepositoryImpl` → `ProductRepository` → `GetProductsUseCase` → `HomeViewModel` → `HomePage`. `products.length` es solo lo **cargado**, no el total remoto cuando hay paginación.
+**Categorías no son automáticas:** `getCategories()` sigue llamando a `categoriesPath` y `getProductsByCategory()` sigue usando `categoryPath`. Si tu backend no tiene esos endpoints, sigue el **caso 8** para quitar el filtro (incluye las llamadas de `HomeViewModel`); cambiar solo `productListPath` no basta.
 
-El parámetro `limit=0` es de DummyJSON: cambia rutas y paginación según tu API. Si cambian campos de cada producto, edita `ProductDto.fromJson` en `lib/features/home/infrastructure/remote/product_dto.dart`.
+### Paso 3 · Mapea los campos individuales
+
+**Archivo:** `lib/features/home/infrastructure/remote/product_dto.dart`, método `ProductDto.fromJson`. `_getList` solo encuentra la lista, no traduce los campos de cada elemento.
+
+**Antes — DummyJSON:**
+```dart
+title: json['title'],
+thumbnail: json['thumbnail'],
+category: json['category'],
+```
+**Después — ejemplo si la API trae `name`, `image`, `species`:**
+```dart
+title: json['name'],
+thumbnail: json['image'],
+category: json['species'],
+```
+
+El DTO actual exige también `id`, `description`, `price`, `rating` y `stock`. Si faltan, adapta **todos** los campos obligatorios a tu API; un `null` no se arregla cambiando `productListPath`. Para objetos anidados que acabarán en SQLite, guarda una cadena útil (por ejemplo `json['origin']['name']`), no el `Map` completo.
+
+### Paso 4 · Entiende `info.count` y la paginación
+
+El lector extrae únicamente los elementos. `info.count`/`total` se ignoran **a propósito**; `products.length` es la cantidad cargada, no el total remoto cuando hay varias páginas. Si te exigen mostrar ese total, necesitas propagar `items + total` por `ProductApi` → repositorio → caso de uso → `HomeViewModel` → `HomePage`. Si te exigen más páginas, agrega paginación según esa API: la configuración del listado **no descarga páginas adicionales**.
 
 ---
 

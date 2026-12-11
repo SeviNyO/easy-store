@@ -6,48 +6,72 @@ import 'package:easy_store/features/home/infrastructure/remote/product_dto.dart'
 import 'package:http/http.dart' as http;
 
 class ProductApi {
+  // Adapt these values to the API used in the exam.
   final String baseUrl = 'https://dummyjson.com';
+  final String productsPath = 'products';
+  final String searchPath = 'products/search';
+  final String searchParameter = 'q';
+  final String categoryPath = 'products/category';
+  final String categoriesPath = 'products/categories';
+  final List<String> productListPath = const ['products'];
+  final List<String> categoryListPath = const [];
+  final Map<String, String> listParameters = const {'limit': '0'};
 
   Future<List<ProductDto>> getProducts() {
-    final Uri uri = Uri.parse('$baseUrl/products')
-        .replace(queryParameters: {'limit': '0'});
-    return _getProducts(uri);
-  }
-
-  Future<List<CategoryDto>> getCategories() async {
-    final Uri uri = Uri.parse('$baseUrl/products/categories');
-    final http.Response response = await http.get(uri);
-
-    if (response.statusCode == HttpStatus.ok) {
-      final List jsons = jsonDecode(response.body);
-      return jsons.map((json) => CategoryDto.fromJson(json)).toList();
-    }
-
-    throw Exception('Failed to load categories');
-  }
-
-  Future<List<ProductDto>> getProductsByCategory(String category) {
     final Uri uri = Uri.parse(
-      '$baseUrl/products/category/${Uri.encodeComponent(category)}',
-    ).replace(queryParameters: {'limit': '0'});
+      '$baseUrl/$productsPath',
+    ).replace(queryParameters: listParameters.isEmpty ? null : listParameters);
     return _getProducts(uri);
   }
 
   Future<List<ProductDto>> searchProducts(String query) {
-    final Uri uri = Uri.parse('$baseUrl/products/search')
-        .replace(queryParameters: {'q': query, 'limit': '0'});
+    final Uri uri = Uri.parse('$baseUrl/$searchPath')
+        .replace(queryParameters: {...listParameters, searchParameter: query});
     return _getProducts(uri);
   }
 
-  Future<List<ProductDto>> _getProducts(Uri uri) async {
-    final http.Response response = await http.get(uri);
+  Future<List<ProductDto>> getProductsByCategory(String category) {
+    final Uri uri = Uri.parse(
+      '$baseUrl/$categoryPath/${Uri.encodeComponent(category)}',
+    ).replace(queryParameters: listParameters.isEmpty ? null : listParameters);
+    return _getProducts(uri);
+  }
 
-    if (response.statusCode == HttpStatus.ok) {
-      final Map<String, dynamic> json = jsonDecode(response.body);
-      final List jsons = json['products'];
-      return jsons.map((json) => ProductDto.fromJson(json)).toList();
+  Future<List<CategoryDto>> getCategories() async {
+    final Uri uri = Uri.parse('$baseUrl/$categoriesPath');
+    final items = await _getList(uri, categoryListPath);
+    return items.map(CategoryDto.fromJson).toList();
+  }
+
+  Future<List<ProductDto>> _getProducts(Uri uri) async {
+    final items = await _getList(uri, productListPath);
+    return items.map(ProductDto.fromJson).toList();
+  }
+
+  Future<List<Map<String, dynamic>>> _getList(
+    Uri uri,
+    List<String> path,
+  ) async {
+    final http.Response response = await http.get(uri);
+    if (response.statusCode != HttpStatus.ok) {
+      throw Exception('HTTP ${response.statusCode} while loading $uri');
     }
 
-    throw Exception('Failed to load products');
+    Object? value = jsonDecode(response.body);
+    for (final key in path) {
+      if (value is! Map<String, dynamic>) {
+        throw FormatException('Expected an object before "$key" at $uri');
+      }
+      value = value[key];
+    }
+    if (value is! List) {
+      throw FormatException('Expected a list at $uri (path: $path)');
+    }
+    return value.map((item) {
+      if (item is! Map<String, dynamic>) {
+        throw FormatException('Expected an object in the list at $uri');
+      }
+      return item;
+    }).toList();
   }
 }
